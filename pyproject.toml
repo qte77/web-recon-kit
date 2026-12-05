@@ -15,7 +15,7 @@ browser = [
     # Pinned to a release tag so browser-tier installs are reproducible; an unpinned git
     # dep silently tracks polyfetch's default branch. uv.lock records the exact commit.
     # Bump this tag deliberately when adopting a new polyfetch release.
-    "polyfetch-scrape @ git+https://github.com/qte77/polyfetch-scrape.git@v0.7.0",
+    "polyfetch-scrape @ git+https://github.com/qte77/polyfetch-scrape.git@v0.11.0",
 ]
 
 # Dev + test tooling as a PEP 735 dependency-group (NOT an optional-dependencies extra), so
