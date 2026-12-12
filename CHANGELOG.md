@@ -16,6 +16,28 @@ Types of changes:
 
 <!-- scriv-insert-here -->
 
+## [0.3.3] - 2026-12-12
+
+### Changed
+
+- Release workflows (`bump-my-version.yaml`, `tag-release.yaml`, `publish-release.yaml`)
+  re-pinned to the shared `qte77/.github` reusables at `main` (2026-11-12,
+  `qte77/.github#64`); compatibility checked against the old pin, no breaking
+  input/output changes.
+
+- Release workflows (`bump-my-version.yaml`, `tag-release.yaml`, `publish-release.yaml`) re-pinned to the `qte77/.github` v0.1.2 tag commit in tag form (`@aeef158f…  # v0.1.2`), so Dependabot can follow qte77/.github releases (#95). The called files are unchanged except `bump-version`, which gains the optional `scriv_pin` input (not used here).
+
+- Re-pinned the qte77/.github reusable workflows (`bump-version.yml`, `publish-release.yml`, `tag-release.yml`) from v0.1.2 to the v0.1.3 tag commit: the bump stops when the base branch moved after its checkout (qte77/.github#82); Release notes drop a trailing `---` separator (qte77/.github#84)
+
+- Bumped the optional `browser` extra's `polyfetch-scrape` pin from v0.7.0 to v0.11.0 (`render_session` keeps its signature for the arguments used here); this makes polyfetch's opt-in `capture_network` / `network_log` available for the runtime network log in #21
+
+### Security
+
+- Bumped the locked `filelock` (a transitive dependency via `cachecontrol`) from 4.2.4 to 4.3.3 in `uv.lock`; `pip-audit` reports known vulnerabilities in 4.2.4 that are fixed in 4.3.0
+
+- Bumped locked transitive dependencies flagged by `pip-audit` (#84): `filelock` 3.31.0 to 4.2.4 (12 CVEs), `msgpack` 1.2.1 to 1.2.4 (1 CVE), `certifi` 2026.6.17 to 2026.10.23 (PYSEC-2026-4320); lockfile only
+- Bumped the locked `wcmatch` (a transitive dependency via `bump-my-version`) from 11.0 to 11.2 for GHSA-53pm-wgxf-c6qf (#92); `bracex` 3.0.1 to 3.2.4 follows; lockfile only
+
 ## [0.3.2] - 2026-10-08
 
 ### Fixed
