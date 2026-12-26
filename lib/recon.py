@@ -2,23 +2,56 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Literal
 
-def classify(route: str, doc_http: int | None, final_url: str) -> str:
+# How polyfetch's read-only guard aborts a request: net::ERR_FAILED up to v0.12.0 (the
+# pinned release), net::ERR_BLOCKED_BY_CLIENT from v0.13.0.
+GUARD_FAILURES = frozenset({"net::ERR_FAILED", "net::ERR_BLOCKED_BY_CLIENT"})
+
+
+def classify(route: str, doc_http: int | None, final_url: str, blocked: Sequence[str] = ()) -> str:
+    """The route's gate type.
+
+    `blocked` lists the non-GET requests the read-only guard aborted on the route. A route
+    that would read as public but sent one is `undetermined`: the request might have
+    answered 401 and sent the page to a login (#112).
+    """
     redirected = final_url.rstrip("/") != route.rstrip("/")
     if not redirected:
-        return "public" if doc_http == 200 else f"status-{doc_http}"
+        if doc_http != 200:
+            return f"status-{doc_http}"
+        return "undetermined" if blocked else "public"
     if doc_http == 200:
         return "client-side-gate"  # 200 doc, then JS bounced to /login
     return "server-middleware-gate"  # redirected before content
 
 
+def guard_abort(
+    method: str, failure: str | None, top_navigation: bool
+) -> Literal["navigation", "write"] | None:
+    """What the read-only guard stopped, judged from a failed request.
+
+    `"write"` is a non-GET request, which the guard always aborts. `"navigation"` is a
+    top-level GET navigation off the target. Anything else, such as a download
+    (net::ERR_ABORTED), a CORS-blocked GET (also net::ERR_FAILED) or a network error,
+    is not the guard's doing.
+    """
+    if failure not in GUARD_FAILURES:
+        return None
+    if method.upper() != "GET":
+        return "write"
+    return "navigation" if top_navigation else None
+
+
 def landed_url(page_url: str, base: str, route: str, aborted_navs: list[str]) -> str:
     """Where `route` ended up, relative to `base` when it stays on it.
 
-    The read-only guard aborts a top-level navigation off the target (#112), which leaves
-    the page on the route. Such an aborted navigation away from the route is where a script
-    tried to send the user, so it counts as the destination; one to the route itself is a
-    failed load, not a bounce.
+    The read-only guard aborts a top-level navigation off the target (#112). The page then
+    stays on the route or ends on Chromium's error page (chrome-error://chromewebdata/),
+    so its URL no longer shows the bounce. Such an aborted navigation away from the route is
+    where a script tried to send the user, so it counts as the destination; one to the
+    route itself is a failed load, not a bounce.
     """
     route_url = (base + route).rstrip("/")
     for url in aborted_navs:

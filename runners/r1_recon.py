@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from lib.browser import require_render_session  # noqa: E402
 from lib.client import load_scope, recon_routes, results_dir, write_jsonl  # noqa: E402
 from lib.cookies import audit_set_cookie  # noqa: E402
-from lib.recon import classify, landed_url  # noqa: E402
+from lib.recon import classify, guard_abort, landed_url  # noqa: E402
 from lib.types import CookieFinding  # noqa: E402
 
 render_session = require_render_session()
@@ -33,6 +33,7 @@ class ReconRow(TypedDict):
     title: str
     console_errors: list[str]
     cookie_findings: list[CookieFinding]
+    blocked_requests: list[str]
 
 
 def main() -> None:
@@ -66,15 +67,27 @@ def main() -> None:
                         sc.extend(cast("list[str]", header_values("set-cookie")))
 
             aborted_navs: list[str] = []
+            blocked: list[str] = []
 
-            def on_failed(req: object, sink: list[str] = aborted_navs) -> None:
-                # A top-level navigation the read-only guard aborted: a script bounce off
-                # the target, which leaves the page on the route (lib.recon.landed_url).
+            def on_failed(
+                req: object, navs: list[str] = aborted_navs, writes: list[str] = blocked
+            ) -> None:
+                # What the read-only guard aborted (lib.recon.guard_abort): a script bounce
+                # off the target, which the page's URL no longer shows
+                # (lib.recon.landed_url), or a non-GET request (lib.recon.classify).
                 with contextlib.suppress(Exception):
-                    nav = getattr(req, "is_navigation_request", lambda: False)()
-                    frame = getattr(req, "frame", None)
-                    if nav and getattr(frame, "parent_frame", None) is None:
-                        sink.append(cast(str, getattr(req, "url", "")))
+                    method = cast(str, getattr(req, "method", "GET"))
+                    url = cast(str, getattr(req, "url", ""))
+                    top_navigation = False
+                    with contextlib.suppress(Exception):  # a worker's request has no frame
+                        nav = getattr(req, "is_navigation_request", lambda: False)()
+                        frame = getattr(req, "frame", None)
+                        top_navigation = bool(nav) and getattr(frame, "parent_frame", None) is None
+                    kind = guard_abort(method, getattr(req, "failure", None), top_navigation)
+                    if kind == "navigation":
+                        navs.append(url)
+                    elif kind == "write":
+                        writes.append(f"{method} {url}")
 
             page.on("response", on_resp)
             page.on("requestfailed", on_failed)
@@ -89,7 +102,7 @@ def main() -> None:
             slug = route.strip("/").replace("/", "_") or "root"
             with contextlib.suppress(Exception):
                 page.screenshot(path=str(shots / f"{slug}.png"), full_page=False)
-            gate = classify(route, doc_status["code"], final_url)
+            gate = classify(route, doc_status["code"], final_url, blocked)
             rows.append(
                 {
                     "route": route,
@@ -99,11 +112,13 @@ def main() -> None:
                     "title": title,
                     "console_errors": console_errors,
                     "cookie_findings": cookie_findings,
+                    "blocked_requests": blocked,
                 }
             )
             print(
                 f"  {route:<16} doc={doc_status['code']} -> {final_url:<28} "
-                f"[{gate}] errs={len(console_errors)} weak-cookies={len(cookie_findings)}"
+                f"[{gate}] errs={len(console_errors)} weak-cookies={len(cookie_findings)} "
+                f"blocked={len(blocked)}"
             )
             page.remove_listener("response", on_resp)
             page.remove_listener("requestfailed", on_failed)
