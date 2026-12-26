@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 from lib.browser import require_render_session  # noqa: E402
 from lib.client import load_scope, recon_routes, results_dir, write_jsonl  # noqa: E402
 from lib.cookies import audit_set_cookie  # noqa: E402
+from lib.recon import classify, landed_url  # noqa: E402
 from lib.types import CookieFinding  # noqa: E402
 
 render_session = require_render_session()
@@ -32,15 +33,6 @@ class ReconRow(TypedDict):
     title: str
     console_errors: list[str]
     cookie_findings: list[CookieFinding]
-
-
-def classify(route: str, doc_http: int | None, final_url: str) -> str:
-    redirected = final_url.rstrip("/") != route.rstrip("/")
-    if not redirected:
-        return "public" if doc_http == 200 else f"status-{doc_http}"
-    if doc_http == 200:
-        return "client-side-gate"  # 200 doc, then JS bounced to /login
-    return "server-middleware-gate"  # redirected before content
 
 
 def main() -> None:
@@ -73,14 +65,26 @@ def main() -> None:
                     with contextlib.suppress(Exception):
                         sc.extend(cast("list[str]", header_values("set-cookie")))
 
+            aborted_navs: list[str] = []
+
+            def on_failed(req: object, sink: list[str] = aborted_navs) -> None:
+                # A top-level navigation the read-only guard aborted: a script bounce off
+                # the target, which leaves the page on the route (lib.recon.landed_url).
+                with contextlib.suppress(Exception):
+                    nav = getattr(req, "is_navigation_request", lambda: False)()
+                    frame = getattr(req, "frame", None)
+                    if nav and getattr(frame, "parent_frame", None) is None:
+                        sink.append(cast(str, getattr(req, "url", "")))
+
             page.on("response", on_resp)
+            page.on("requestfailed", on_failed)
             mark = len(session.console_errors)
             with contextlib.suppress(Exception):
                 page.goto(base + route, wait_until="domcontentloaded", timeout=25000)
             page.wait_for_timeout(2500)
             console_errors = list(session.console_errors[mark:])
             cookie_findings = audit_set_cookie(set_cookie_headers)
-            final_url = cast(str, page.url).replace(base, "") or "/"
+            final_url = landed_url(cast(str, page.url), base, route, aborted_navs)
             title = cast(str, page.title() or "")[:80]
             slug = route.strip("/").replace("/", "_") or "root"
             with contextlib.suppress(Exception):
@@ -102,6 +106,7 @@ def main() -> None:
                 f"[{gate}] errs={len(console_errors)} weak-cookies={len(cookie_findings)}"
             )
             page.remove_listener("response", on_resp)
+            page.remove_listener("requestfailed", on_failed)
 
     out = write_jsonl(scope, "recon.jsonl", rows)
     print(f"\n-> {out}  (+ screenshots in {shots}/)")

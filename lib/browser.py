@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from functools import partial
 from typing import Any
 
 BROWSER_TIER_HINT = (
@@ -14,9 +15,15 @@ BROWSER_TIER_HINT = (
 
 
 def require_render_session() -> Any:
+    """polyfetch's `render_session`, opening every session with its read-only guard.
+
+    The guard aborts non-GET requests and top-level navigation off the start URL's scope,
+    and blocks service workers (#112). It does not cover a redirect the browser follows
+    after an allowed request, nor WebSocket traffic.
+    """
     try:
         from polyfetch_scrape import render_session
     except ImportError as exc:
         print(f"{BROWSER_TIER_HINT}\n({exc})", file=sys.stderr)
         raise SystemExit(2) from exc
-    return render_session
+    return partial(render_session, read_only=True)

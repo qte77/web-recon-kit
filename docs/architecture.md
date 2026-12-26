@@ -30,7 +30,8 @@ use polyfetch (bundle mining, gate classification, screenshots).
 - `inventory/build_inventory.py` — mines endpoints under `[inventory].path_prefixes`
   (default `/api/`) from the target's JS bundles → `inventory/api_endpoints.json`
   (all outputs are relative to the scope's output dir, see `[output]`).
-- `runners/` — one file per check; all read-only (GET/OPTIONS), throttled, config-driven.
+- `runners/` — one file per check; all read-only, throttled, config-driven (see
+  [Safety invariants](#safety-invariants) for what read-only covers in each tier).
 - `report.py` — aggregates `results/*.jsonl` → `results/report.md`.
 - `workflow/verify_findings.workflow.js` — agentic adversarial verification (fan-out
   judge panels; candidates passed via `args`).
@@ -80,7 +81,12 @@ scope.toml ──┐
 
 ## Safety invariants
 
-- Runners only ever emit `GET`/`OPTIONS` (`[safety].methods`).
+- The httpx runners only ever emit `GET`/`OPTIONS` (`[safety].methods`).
+- The browser tier (`runners/r1_recon.py`, `inventory/build_inventory.py`) opens every
+  session through `lib.browser` with polyfetch's read-only guard: it aborts non-`GET`
+  requests and top-level navigation off the target, and blocks service workers. It does
+  not cover a redirect the browser follows after an allowed request, nor WebSocket
+  traffic, so in this tier the promise holds only for requests the guard sees.
 - Cron/mutation endpoints are never triggered; the cron POST-with-invalid-secret test
   is a deliberate, gated manual step.
 - Per-host spacing keeps load far below any DoS threshold.
