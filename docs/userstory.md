@@ -29,4 +29,5 @@ API attack surface — with permission, read-only, DoS-free.
 ## Non-goals
 
 - Not a scanner for unauthorized targets. Not a DoS/load tool. Not a
-  mutation/exploitation framework — read-only by construction.
+  mutation/exploitation framework — built to be read-only (the browser tier's guard
+  has [known gaps](architecture.md#safety-invariants)).

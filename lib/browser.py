@@ -19,7 +19,8 @@ def require_render_session() -> Any:
 
     The guard aborts non-GET requests and top-level navigation off the start URL's scope,
     and blocks service workers (#112). It does not cover a redirect the browser follows
-    after an allowed request, nor WebSocket traffic.
+    after an allowed request, WebSocket traffic, or requests from a shared worker,
+    which bypass the guard.
     """
     try:
         from polyfetch_scrape import render_session

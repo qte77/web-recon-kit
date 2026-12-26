@@ -23,7 +23,8 @@ non-`GET` requests and top-level navigation off the target; scope and gaps are u
 - **`runners/r1_recon.py` — gate classification + screenshots.** Renders each route in
   `[recon].routes`, watches the document response, follows client-side redirects (a script
   bounce off the target that the guard aborts still counts as the route's destination, so it
-  reads as `client-side-gate`), records
+  reads as `client-side-gate`), records the non-`GET` requests the guard aborted
+  (`blocked_requests`), records
   each route's `console_errors` (error-level console messages + uncaught page errors,
   sliced from polyfetch's accumulating session capture) and `cookie_findings` (per-cookie
   security-flag audit — missing `HttpOnly`/`Secure`, or `SameSite=None`/unset — read from
@@ -42,6 +43,7 @@ the document HTTP status, and the final (post-JS) URL:
 | Gate | Meaning |
 |---|---|
 | `public` | no redirect, document returned `200` |
+| `undetermined` | as `public`, but the guard aborted a non-`GET` request the page sent (listed in `blocked_requests`); it might have bounced the page to `/login`, and an analytics beacon also counts |
 | `status-<code>` | no redirect, non-`200` document |
 | `client-side-gate` | `200` document, then JS bounced to `/login` (protection is client-only — a smell) |
 | `server-middleware-gate` | redirected before content (protected at the edge/middleware) |

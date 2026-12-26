@@ -85,8 +85,10 @@ scope.toml ──┐
 - The browser tier (`runners/r1_recon.py`, `inventory/build_inventory.py`) opens every
   session through `lib.browser` with polyfetch's read-only guard: it aborts non-`GET`
   requests and top-level navigation off the target, and blocks service workers. It does
-  not cover a redirect the browser follows after an allowed request, nor WebSocket
-  traffic, so in this tier the promise holds only for requests the guard sees.
+  not cover a redirect the browser follows after an allowed request, WebSocket traffic,
+  or requests from a shared worker (`SharedWorker`), which bypass the guard and reach
+  the server even as `POST`. In this tier the promise holds only for requests the
+  guard sees.
 - Cron/mutation endpoints are never triggered; the cron POST-with-invalid-secret test
   is a deliberate, gated manual step.
 - Per-host spacing keeps load far below any DoS threshold.
