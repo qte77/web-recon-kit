@@ -137,9 +137,8 @@ make check        # all four
 ```
 
 A separate `.github/workflows/browser-tier.yml` runs an import-only smoke test of the
-optional `browser` extra + both browser-tier runners — only when `pyproject.toml`,
-`uv.lock`, or those runners change, plus weekly — so polyfetch API breakage is caught
-without a Chromium download on every normal PR.
+optional `browser` extra + both browser-tier runners, on a path filter plus weekly; see
+[docs/polyfetch-integration.md](docs/polyfetch-integration.md) for when it runs.
 
 ## Category-2/3 prerequisites
 

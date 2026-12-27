@@ -8,6 +8,7 @@ on:
       - uv.lock
       - runners/r1_recon.py
       - inventory/build_inventory.py
+      - lib/**
       - .github/workflows/browser-tier.yml
   pull_request:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - uv.lock
       - runners/r1_recon.py
       - inventory/build_inventory.py
+      - lib/**
       - .github/workflows/browser-tier.yml
   schedule:
     - cron: '17 6 * * 1'
