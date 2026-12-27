@@ -77,7 +77,8 @@ Once `make setup-browser` has installed the extra into the project's own venv, t
 resolve `import polyfetch_scrape` normally — no path plumbing. The main PR gate (`ci.yml`)
 never installs the `browser` extra; a separate, paths-filtered `browser-tier.yml` workflow
 does an import-only smoke test of the extra and both browser-tier runners — triggered only
-when `pyproject.toml`, `uv.lock`, those two runners, `lib/browser.py` or `lib/recon.py` change,
+when `pyproject.toml`, `uv.lock`, those two runners, anything under `lib/` (which they import)
+or the workflow itself change,
 plus weekly — so polyfetch API breakage is caught before an engagement without slowing the
 normal PR path down with a
 Chromium download on every push.
