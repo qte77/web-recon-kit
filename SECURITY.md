@@ -37,7 +37,8 @@ In scope — the kit as shipped:
 Out of scope:
 
 - **Using the tool against a target you are not authorized to test.** That is a misuse of
-  the tool, not a vulnerability in it — the kit is read-only by construction and assumes
+  the tool, not a vulnerability in it — the kit is built to be read-only (the browser tier's guard has
+  [known gaps](docs/architecture.md#safety-invariants)) and assumes
   an authorized engagement.
 - Vulnerabilities you *discover in a target* while using the kit.
 - Findings that require an already-compromised host or a modified `scope.toml` supplying

@@ -100,10 +100,11 @@ def section_recon(md: list[str]) -> None:
     for r in rows:
         errs = len(cast(list[object], r.get("console_errors", [])))
         weak_cookies = len(cast(list[object], r.get("cookie_findings", [])))
+        blocked = len(cast(list[object], r.get("blocked_requests", [])))
         md.append(
             f"- `{r['route']}` → {r['gate']} (doc {r['doc_http']}, "
             f"final `{r['final_url']}`, {errs} console errors, "
-            f"{weak_cookies} weak cookies)"
+            f"{weak_cookies} weak cookies, {blocked} blocked non-GET requests)"
         )
 
 

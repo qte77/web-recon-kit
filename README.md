@@ -16,7 +16,9 @@ detail specific to a target — base URL, routes, identities, admin prefixes, BO
 collectors — lives in `scope.toml`, which you configure per engagement.
 
 > **Authorization.** Only run against a target you own or are explicitly
-> authorized to test. Every runner is read-only (GET/OPTIONS), throttled, and
+> authorized to test. Every runner is read-only (GET/OPTIONS in the API tier, a
+> read-only guard with [known gaps](docs/architecture.md#safety-invariants) in the
+> browser tier), throttled, and
 > never triggers cron/mutation endpoints. `results/` may contain workspace data —
 > it is git-ignored. So is `scope.toml` itself, since it captures your target.
 

@@ -8,7 +8,10 @@ need polyfetch. See [Architecture](architecture.md#two-tiers) for the tier split
 ## How web-recon-kit uses polyfetch
 
 Both browser-tier runners import a single entry point — `polyfetch_scrape.render_session(url)` —
-and drive headless Chromium through the `session.page` handle it yields:
+and drive headless Chromium through the `session.page` handle it yields. `lib.browser` opens
+every session with `read_only=True` (polyfetch v0.12.0 or later), which aborts the page's own
+non-`GET` requests and top-level navigation off the target; scope and gaps are under
+[Safety invariants](architecture.md#safety-invariants).
 
 - **`inventory/build_inventory.py` — JS-bundle mining.** Loads the target, then runs
   in-page JS to fetch every same-host `*.js` bundle and greps them for string literals
@@ -18,7 +21,10 @@ and drive headless Chromium through the `session.page` handle it yields:
   does the same without polyfetch: plain throttled GETs of the entry HTML and the
   on-host code-split chunks it references (see the [README](../README.md#two-run-tiers)).
 - **`runners/r1_recon.py` — gate classification + screenshots.** Renders each route in
-  `[recon].routes`, watches the document response, follows client-side redirects, records
+  `[recon].routes`, watches the document response, follows client-side redirects (a script
+  bounce off the target that the guard aborts still counts as the route's destination, so it
+  reads as `client-side-gate`), records the non-`GET` requests the guard aborted
+  (`blocked_requests`), records
   each route's `console_errors` (error-level console messages + uncaught page errors,
   sliced from polyfetch's accumulating session capture) and `cookie_findings` (per-cookie
   security-flag audit — missing `HttpOnly`/`Secure`, or `SameSite=None`/unset — read from
@@ -37,6 +43,7 @@ the document HTTP status, and the final (post-JS) URL:
 | Gate | Meaning |
 |---|---|
 | `public` | no redirect, document returned `200` |
+| `undetermined` | as `public`, but the guard aborted a non-`GET` request the page sent (listed in `blocked_requests`); it might have bounced the page to `/login`, and an analytics beacon also counts |
 | `status-<code>` | no redirect, non-`200` document |
 | `client-side-gate` | `200` document, then JS bounced to `/login` (protection is client-only — a smell) |
 | `server-middleware-gate` | redirected before content (protected at the edge/middleware) |
