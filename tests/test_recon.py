@@ -71,6 +71,22 @@ def test_a_failed_navigation_to_the_route_itself_is_not_a_bounce() -> None:
     assert classify("/dashboard", 200, final_url) == "public"
 
 
+def test_a_blocked_form_post_to_the_route_itself_stays_on_the_route() -> None:
+    # The guard aborts the POST and Chromium shows its error page, but the page never left.
+    route_url = BASE + "/account"
+    final_url = landed_url("chrome-error://chromewebdata/", BASE, "/account", [route_url])
+
+    assert final_url == "/account"
+    assert classify("/account", 200, final_url, ["POST " + route_url]) == "undetermined"
+
+
+def test_the_error_page_without_a_guard_abort_is_left_as_it_is() -> None:
+    # A load failure such as a closed port is not a bounce the guard caused (see #110).
+    error_page = "chrome-error://chromewebdata/"
+
+    assert landed_url(error_page, BASE, "/account", []) == error_page
+
+
 @pytest.mark.parametrize(
     ("method", "failure", "top_navigation", "expected"),
     [
