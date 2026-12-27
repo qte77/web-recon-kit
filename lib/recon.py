@@ -53,9 +53,11 @@ def landed_url(page_url: str, base: str, route: str, aborted_navs: list[str]) ->
     stays on the route or ends on Chromium's error page (chrome-error://chromewebdata/),
     so its URL no longer shows the bounce. Such an aborted navigation away from the route is
     where a script tried to send the user, so it counts as the destination. One to the
-    route itself, such as a form POST to its own URL, is not a bounce: the page stays on
-    the route even when Chromium shows its error page. The error page with no such abort
-    is a failed load and is left as it is (#110).
+    route itself, such as a form POST to its own URL, is not counted as a bounce: when
+    Chromium then shows its error page, the route is reported as where the page ended.
+    That includes a page that first moved elsewhere (e.g. to /login) and then posted back
+    to the route. The error page with no such abort is a failed load and is left as it
+    is (#110).
     """
     route_url = (base + route).rstrip("/")
     stayed = False
