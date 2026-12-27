@@ -8,6 +8,8 @@ from typing import Literal
 # How polyfetch's read-only guard aborts a request: net::ERR_FAILED in v0.12.0 (the
 # pinned release), net::ERR_BLOCKED_BY_CLIENT from v0.13.0.
 GUARD_FAILURES = frozenset({"net::ERR_FAILED", "net::ERR_BLOCKED_BY_CLIENT"})
+# Where Chromium lands after a top-level navigation fails.
+CHROME_ERROR_PAGE = "chrome-error://"
 
 
 def classify(route: str, doc_http: int | None, final_url: str, blocked: Sequence[str] = ()) -> str:
@@ -50,13 +52,19 @@ def landed_url(page_url: str, base: str, route: str, aborted_navs: list[str]) ->
     The read-only guard aborts a top-level navigation off the target (#112). The page then
     stays on the route or ends on Chromium's error page (chrome-error://chromewebdata/),
     so its URL no longer shows the bounce. Such an aborted navigation away from the route is
-    where a script tried to send the user, so it counts as the destination; one to the
-    route itself is a failed load, not a bounce.
+    where a script tried to send the user, so it counts as the destination. One to the
+    route itself, such as a form POST to its own URL, is not a bounce: the page stays on
+    the route even when Chromium shows its error page. The error page with no such abort
+    is a failed load and is left as it is (#110).
     """
     route_url = (base + route).rstrip("/")
+    stayed = False
     for url in aborted_navs:
         if url.rstrip("/") != route_url:
             return _relative(url, base)
+        stayed = True
+    if stayed and page_url.startswith(CHROME_ERROR_PAGE):
+        return _relative(base + route, base)
     return _relative(page_url, base)
 
 

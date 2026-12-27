@@ -134,3 +134,17 @@ def test_guard_aborts_reach_the_recon_rows(monkeypatch: pytest.MonkeyPatch, tmp_
     assert rows["/download"]["gate"] == "public"
     assert rows["/download"]["blocked_requests"] == []
     assert rows["/plain"]["gate"] == "public"
+
+
+def test_a_form_post_to_its_own_route_reads_undetermined(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    rows = run_recon(
+        monkeypatch,
+        tmp_path,
+        {"/account": [FakeRequest("POST", BASE + "/account", "net::ERR_FAILED", navigation=True)]},
+    )
+
+    assert rows["/account"]["gate"] == "undetermined"
+    assert rows["/account"]["final_url"] == "/account"
+    assert rows["/account"]["blocked_requests"] == ["POST https://app.example.test/account"]
