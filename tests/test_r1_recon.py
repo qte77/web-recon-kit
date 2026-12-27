@@ -66,6 +66,9 @@ class FakePage:
         for req in self.failures.get(url[len(BASE) :], []):
             for handler in self.handlers.get("requestfailed", []):
                 handler(req)
+            if req.is_navigation_request() and req.failure == "net::ERR_FAILED":
+                # Chromium shows its error page after an aborted top-level navigation.
+                self.url = "chrome-error://chromewebdata/"
 
     def wait_for_timeout(self, _ms: int) -> None:
         pass
@@ -115,6 +118,7 @@ def test_guard_aborts_reach_the_recon_rows(monkeypatch: pytest.MonkeyPatch, tmp_
         {
             "/bounce": [FakeRequest("GET", sso, "net::ERR_FAILED", navigation=True)],
             "/writes": [FakeRequest("POST", BASE + "/api/me", "net::ERR_FAILED", navigation=False)],
+            "/form": [FakeRequest("POST", BASE + "/login", "net::ERR_FAILED", navigation=True)],
             "/download": [FakeRequest("GET", BASE + "/f.bin", "net::ERR_ABORTED", navigation=True)],
             "/plain": [],
         },
@@ -124,6 +128,9 @@ def test_guard_aborts_reach_the_recon_rows(monkeypatch: pytest.MonkeyPatch, tmp_
     assert rows["/bounce"]["final_url"] == sso
     assert rows["/writes"]["gate"] == "undetermined"
     assert rows["/writes"]["blocked_requests"] == ["POST https://app.example.test/api/me"]
+    assert rows["/form"]["gate"] == "client-side-gate"
+    assert rows["/form"]["final_url"] == "/login"
+    assert rows["/form"]["blocked_requests"] == ["POST https://app.example.test/login"]
     assert rows["/download"]["gate"] == "public"
     assert rows["/download"]["blocked_requests"] == []
     assert rows["/plain"]["gate"] == "public"

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Literal
 
-# How polyfetch's read-only guard aborts a request: net::ERR_FAILED up to v0.12.0 (the
+# How polyfetch's read-only guard aborts a request: net::ERR_FAILED in v0.12.0 (the
 # pinned release), net::ERR_BLOCKED_BY_CLIENT from v0.13.0.
 GUARD_FAILURES = frozenset({"net::ERR_FAILED", "net::ERR_BLOCKED_BY_CLIENT"})
 

@@ -84,10 +84,11 @@ def main() -> None:
                         frame = getattr(req, "frame", None)
                         top_navigation = bool(nav) and getattr(frame, "parent_frame", None) is None
                     kind = guard_abort(method, getattr(req, "failure", None), top_navigation)
-                    if kind == "navigation":
-                        navs.append(url)
-                    elif kind == "write":
+                    if kind == "write":
                         writes.append(f"{method} {url}")
+                    # A top-level form POST is a bounce as well as a write.
+                    if kind == "navigation" or (kind == "write" and top_navigation):
+                        navs.append(url)
 
             page.on("response", on_resp)
             page.on("requestfailed", on_failed)
