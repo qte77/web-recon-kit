@@ -44,6 +44,7 @@ the document HTTP status, and the final (post-JS) URL:
 |---|---|
 | `public` | no redirect, document returned `200` |
 | `undetermined` | as `public`, but the guard aborted a non-`GET` request the page sent (listed in `blocked_requests`); it might have bounced the page to `/login`, and an analytics beacon also counts |
+| `load-failed` | no document status for the route (timeout, refused connection, TLS error), so it says nothing about protection; `load_error` holds the browser's error if the navigation raised one |
 | `status-<code>` | no redirect, non-`200` document |
 | `client-side-gate` | `200` document, then JS bounced to `/login` (protection is client-only — a smell) |
 | `server-middleware-gate` | redirected before content (protected at the edge/middleware) |

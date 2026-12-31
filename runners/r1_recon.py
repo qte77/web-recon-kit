@@ -28,6 +28,7 @@ render_session = require_render_session()
 class ReconRow(TypedDict):
     route: str
     doc_http: int | None
+    load_error: str | None
     final_url: str
     gate: str
     title: str
@@ -93,8 +94,12 @@ def main() -> None:
             page.on("response", on_resp)
             page.on("requestfailed", on_failed)
             mark = len(session.console_errors)
-            with contextlib.suppress(Exception):
+            load_error: str | None = None
+            try:
                 page.goto(base + route, wait_until="domcontentloaded", timeout=25000)
+            except Exception as exc:  # one route's failure must not end the run
+                # The first line only: the rest is the browser's call log.
+                load_error = f"{type(exc).__name__}: {str(exc).partition(chr(10))[0]}"
             page.wait_for_timeout(2500)
             console_errors = list(session.console_errors[mark:])
             cookie_findings = audit_set_cookie(set_cookie_headers)
@@ -108,6 +113,7 @@ def main() -> None:
                 {
                     "route": route,
                     "doc_http": doc_status["code"],
+                    "load_error": load_error,
                     "final_url": final_url,
                     "gate": gate,
                     "title": title,
@@ -121,6 +127,8 @@ def main() -> None:
                 f"[{gate}] errs={len(console_errors)} weak-cookies={len(cookie_findings)} "
                 f"blocked={len(blocked)}"
             )
+            if load_error:
+                print(f"    load error: {load_error}")
             page.remove_listener("response", on_resp)
             page.remove_listener("requestfailed", on_failed)
 
