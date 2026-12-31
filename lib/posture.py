@@ -262,7 +262,8 @@ def check_headers(
     """Findings from `GET https://<d>/` (status + lower-cased headers, no redirect
     follow) and `GET http://<d>/` (expected: a 301/308 to https). A refused port 80
     passes (nothing is served over plain HTTP); a timeout / DNS / other failure is an
-    inconclusive `http_probe`, never a pass."""
+    inconclusive `http_probe`, never a pass. Each header row names the https response it
+    was read from; a redirect is not followed, so its rows do not describe the target."""
     out: list[PostureFinding] = []
     if http["failure"] == "refused":
         out.append(_finding(domain, "https_redirect", True, "port 80 closed (connection refused)"))
@@ -291,6 +292,13 @@ def check_headers(
         out.append(_finding(domain, "headers_fetch", False, f"GET https://{domain}/ failed"))
         return out
 
+    source = f"(from {https_status} on https://{domain}/"
+    if 300 <= https_status < 400:
+        location = headers.get("location", "")
+        target = f"to {location}" if location else "with no Location"
+        source += f", a redirect {target}: the target page was not checked"
+    source += ")"
+
     hsts = headers.get("strict-transport-security", "")
     m = _MAX_AGE.search(hsts)
     age = int(m.group(1)) if m else None
@@ -300,9 +308,12 @@ def check_headers(
             domain,
             "hsts",
             age is not None and age >= cfg["hsts_min_max_age"],
-            f"max-age={age}, {sub}, want max-age >= {cfg['hsts_min_max_age']}"
-            if hsts
-            else "Strict-Transport-Security missing",
+            (
+                f"max-age={age}, {sub}, want max-age >= {cfg['hsts_min_max_age']}"
+                if hsts
+                else "Strict-Transport-Security missing"
+            )
+            + f" {source}",
         )
     )
     nosniff = headers.get("x-content-type-options", "")
@@ -311,7 +322,7 @@ def check_headers(
             domain,
             "nosniff",
             nosniff.strip().lower() == "nosniff",
-            f"X-Content-Type-Options: {nosniff or 'missing'}",
+            f"X-Content-Type-Options: {nosniff or 'missing'} {source}",
         )
     )
     for check, name in (
@@ -324,7 +335,7 @@ def check_headers(
                 domain,
                 check,
                 name in headers,
-                f"{name}: {'present' if name in headers else 'missing'}",
+                f"{name}: {'present, not assessed' if name in headers else 'missing'} {source}",
             )
         )
     return out
