@@ -356,6 +356,42 @@ def test_unreachable_https_reports_fetch_failure_instead_of_missing_headers() ->
     assert "hsts" not in by
 
 
+_HEADER_CHECKS = ("hsts", "nosniff", "csp", "referrer_policy", "permissions_policy")
+
+
+@pytest.mark.parametrize(
+    ("status", "extra", "source"),
+    [
+        (200, {}, "(from 200 on https://example.test/)"),
+        (
+            302,
+            {"location": "https://www.example.test/"},
+            "(from 302 on https://example.test/, a redirect to https://www.example.test/:"
+            " the target page was not checked)",
+        ),
+        (
+            307,
+            {},
+            "(from 307 on https://example.test/, a redirect with no Location:"
+            " the target page was not checked)",
+        ),
+    ],
+)
+def test_header_rows_name_the_response_they_came_from(
+    status: int, extra: dict[str, str], source: str
+) -> None:
+    for headers in ({**_GOOD_HEADERS, **extra}, extra):
+        by = _by_check(check_headers(D, _cfg(), status, headers, _REDIRECT))
+        for check in _HEADER_CHECKS:
+            assert by[check]["detail"].endswith(source), by[check]["detail"]
+
+
+def test_presence_only_checks_say_the_value_was_not_assessed() -> None:
+    by = _by_check(check_headers(D, _cfg(), 200, _GOOD_HEADERS, _REDIRECT))
+    for check in ("csp", "referrer_policy", "permissions_policy"):
+        assert "present, not assessed" in by[check]["detail"]
+
+
 async def test_get_headers_lowercases_and_never_raises() -> None:
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, headers={"Strict-Transport-Security": "max-age=1"})

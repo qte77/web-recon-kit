@@ -5,7 +5,8 @@ http -> https redirect).
 SAFETY: passive only. DNS answers come from public DNS-over-HTTPS resolvers
 (`[posture].doh_urls`, default Cloudflare then Google) — the resolver operators see the
 domain names queried. The target gets exactly two throttled GETs per domain
-(`http://<d>/`, `https://<d>/`, redirects not followed). No zone transfers, no scans.
+(`http://<d>/`, `https://<d>/`, redirects not followed; each header row names the response
+it was read from). No zone transfers, no scans.
 Domains: `[posture].domains`, default the base_url host minus a leading `www.`.
     uv run python runners/r0_posture.py
 """

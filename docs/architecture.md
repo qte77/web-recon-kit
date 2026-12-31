@@ -98,5 +98,8 @@ scope.toml ──┐
   lookup is reported as `dns_lookup`, never as a missing record. On `http://<d>/`, a
   refused connection passes the redirect check (nothing is served over plain HTTP); a
   timeout, DNS or other failure is an inconclusive `http_probe` finding, never a pass.
+  Each header row names the status of the `https://<d>/` response it was read from; if that
+  is a redirect, the row names the `Location` and the target page is not checked. `csp`,
+  `referrer_policy` and `permissions_policy` check presence only, not the value.
 - `results/`, `scope.toml`, `scope.*.toml` (except `scope.example.toml`), and
   `inventory/api_endpoints.json` are git-ignored at any depth.
