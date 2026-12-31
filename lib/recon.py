@@ -15,10 +15,15 @@ CHROME_ERROR_PAGE = "chrome-error://"
 def classify(route: str, doc_http: int | None, final_url: str, blocked: Sequence[str] = ()) -> str:
     """The route's gate type.
 
+    With no document status the route is `load-failed`, wherever the page ended up: a
+    timeout or a refused connection is not evidence of a gate (#110).
+
     `blocked` lists the non-GET requests the read-only guard aborted on the route. A route
     that would read as public but sent one is `undetermined`: the request might have
     answered 401 and sent the page to a login (#112).
     """
+    if doc_http is None:
+        return "load-failed"
     redirected = final_url.rstrip("/") != route.rstrip("/")
     if not redirected:
         if doc_http != 200:
@@ -57,7 +62,7 @@ def landed_url(page_url: str, base: str, route: str, aborted_navs: list[str]) ->
     Chromium then shows its error page, the route is reported as where the page ended.
     That includes a page that first moved elsewhere (e.g. to /login) and then posted back
     to the route. The error page with no such abort is a failed load and is left as it
-    is (#110).
+    is; `classify` reads it as `load-failed` when no document status came back.
     """
     route_url = (base + route).rstrip("/")
     stayed = False

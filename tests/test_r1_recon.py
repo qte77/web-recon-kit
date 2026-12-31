@@ -47,8 +47,11 @@ class FakeResponse:
 class FakePage:
     """Answers each route with a 200 document, then fires that route's failed requests."""
 
-    def __init__(self, failures: dict[str, list[FakeRequest]]) -> None:
+    def __init__(
+        self, failures: dict[str, list[FakeRequest]], load_errors: dict[str, str] | None = None
+    ) -> None:
         self.failures = failures
+        self.load_errors = load_errors or {}
         self.handlers: dict[str, list[Callable[[Any], None]]] = {}
         self.url = BASE + "/"
 
@@ -60,6 +63,9 @@ class FakePage:
             self.handlers[event].remove(handler)
 
     def goto(self, url: str, **_: object) -> None:
+        if error := self.load_errors.get(url[len(BASE) :]):
+            # No response; the page stays where it was.
+            raise TimeoutError(error)
         self.url = url
         for handler in self.handlers.get("response", []):
             handler(FakeResponse(url, 200))
@@ -81,9 +87,12 @@ class FakePage:
 
 
 def run_recon(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, failures: dict[str, list[FakeRequest]]
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    failures: dict[str, list[FakeRequest]],
+    load_errors: dict[str, str] | None = None,
 ) -> dict[str, dict[str, object]]:
-    page = FakePage(failures)
+    page = FakePage(failures, load_errors)
 
     @contextmanager
     def fake_render_session(url: str, **_: object) -> Iterator[object]:
@@ -148,3 +157,19 @@ def test_a_form_post_to_its_own_route_reads_undetermined(
     assert rows["/account"]["gate"] == "undetermined"
     assert rows["/account"]["final_url"] == "/account"
     assert rows["/account"]["blocked_requests"] == ["POST https://app.example.test/account"]
+
+
+def test_a_route_that_fails_to_load_reads_load_failed_with_the_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    rows = run_recon(
+        monkeypatch,
+        tmp_path,
+        {"/plain": [], "/slow": []},
+        load_errors={"/slow": "Timeout 25000ms exceeded.\nCall log:\n  - navigating"},
+    )
+
+    assert rows["/plain"]["load_error"] is None
+    assert rows["/slow"]["gate"] == "load-failed"
+    assert rows["/slow"]["doc_http"] is None
+    assert rows["/slow"]["load_error"] == "TimeoutError: Timeout 25000ms exceeded."

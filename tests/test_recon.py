@@ -14,7 +14,10 @@ BASE = "https://app.example.test"
         (404, "/dashboard", "status-404"),
         (200, "/login", "client-side-gate"),
         (302, "/login", "server-middleware-gate"),
-        (None, "/login", "server-middleware-gate"),
+        # No document status is a failed load on both branches, never a gate (#110).
+        (None, "/login", "load-failed"),
+        (None, "chrome-error://chromewebdata/", "load-failed"),
+        (None, "/dashboard", "load-failed"),
     ],
 )
 def test_classify(doc_http: int | None, final_url: str, expected: str) -> None:
@@ -81,7 +84,7 @@ def test_a_blocked_form_post_to_the_route_itself_stays_on_the_route() -> None:
 
 
 def test_the_error_page_without_a_guard_abort_is_left_as_it_is() -> None:
-    # A load failure such as a closed port is not a bounce the guard caused (see #110).
+    # A load failure such as a closed port is not a bounce the guard caused (see classify).
     error_page = "chrome-error://chromewebdata/"
 
     assert landed_url(error_page, BASE, "/account", []) == error_page
